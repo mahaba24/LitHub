@@ -12,6 +12,11 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
+      // Profiles are readable by every signed-in user, so they must never
+      // hold an email address — that lives only in Firebase Auth. Rules can't
+      // hide individual fields from reads, so the guarantee is that nobody can
+      // write one (legacy docs are stripped by
+      // functions/scripts/strip-user-emails.js and by the owner's client).
       allow read: if request.auth != null;
       // trustScore/completedReturns/reviewCount/averageRating are maintained
       // only by the recalculateTrustScore Cloud Function (Admin SDK, bypasses
@@ -21,10 +26,16 @@ service cloud.firestore {
         && request.resource.data.trustScore == 0
         && request.resource.data.completedReturns == 0
         && request.resource.data.reviewCount == 0
-        && request.resource.data.averageRating == 0;
+        && request.resource.data.averageRating == 0
+        && !('email' in request.resource.data);
+      // email may only be removed (addedKeys/changedKeys exclude removals), so
+      // legacy docs that still carry one can strip it and keep updating
+      // other fields, but nobody can add or change one.
       allow update: if request.auth != null && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['trustScore', 'completedReturns', 'reviewCount', 'averageRating']);
+          .hasAny(['trustScore', 'completedReturns', 'reviewCount', 'averageRating'])
+        && !request.resource.data.diff(resource.data).addedKeys().hasAny(['email'])
+        && !request.resource.data.diff(resource.data).changedKeys().hasAny(['email']);
       allow delete: if false;
 
       // users/{me}/blocks/{blockedUid}: private to me. Doc id is the blocked

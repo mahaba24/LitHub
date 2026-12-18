@@ -100,7 +100,8 @@ export function useSendMessage(requestId: string) {
       // still loading); the auth display name is set at sign-up too.
       await addDoc(collection(requireDb(), 'requests', requestId, 'messages'), {
         senderId: user.uid,
-        senderName: profile?.displayName ?? user.displayName ?? user.email ?? 'Unknown',
+        // Never fall back to the email: the other party reads senderName.
+        senderName: profile?.displayName ?? user.displayName ?? 'Unknown',
         text: trimmed,
         createdAt: serverTimestamp(),
       });

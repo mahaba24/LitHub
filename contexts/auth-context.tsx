@@ -8,7 +8,7 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
@@ -103,8 +103,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn(`users/${user.uid} is missing — recreating profile doc`);
           setDoc(profileRef, {
             uid: user.uid,
-            email: user.email ?? '',
-            displayName: user.displayName || user.email?.split('@')[0] || 'Reader',
+            // No email: users docs are readable by every signed-in user. The
+            // address lives only in Firebase Auth (user.email). Don't derive
+            // the display name from it either — the local part is most of it.
+            displayName: user.displayName || 'Reader',
             location: null,
             createdAt: serverTimestamp(),
             trustScore: 0,
@@ -118,9 +120,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           });
           return;
         }
+        const data = snapshot.data();
+        // Legacy profiles were created with a public email field; strip it the
+        // next time the owner signs in (the rules allow removing it only).
+        if ('email' in data && !snapshot.metadata.hasPendingWrites) {
+          updateDoc(profileRef, { email: deleteField() }).catch((error) =>
+            console.warn('Removing legacy email from profile failed', error)
+          );
+        }
         setProfileStatus('ready');
         setProfileError(null);
-        setProfile(userProfileFromDoc(snapshot.data()));
+        setProfile(userProfileFromDoc(data));
       },
       (error) => {
         console.warn(`Profile listener for users/${user.uid} failed`, error);
@@ -146,7 +156,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await updateProfile(credential.user, { displayName });
           await setDoc(doc(db!, 'users', credential.user.uid), {
             uid: credential.user.uid,
-            email,
             displayName,
             location: null,
             createdAt: serverTimestamp(),
