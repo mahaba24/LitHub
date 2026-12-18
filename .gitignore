@@ -25,6 +25,22 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
+
+# Firebase emulator logs and local cache
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+database-debug.log
+pubsub-debug.log
+ui-debug.log
+.firebase/
+
+# Service account keys / native Firebase config (never commit)
+*service-account*.json
+serviceAccountKey*.json
+google-services.json
+GoogleService-Info.plist
 
 # macOS
 .DS_Store

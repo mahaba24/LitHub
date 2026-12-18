@@ -5,7 +5,6 @@ import type { UserProfile } from '@/types/user';
 export function userProfileFromDoc(data: DocumentData): UserProfile {
   return {
     uid: data.uid,
-    email: data.email,
     displayName: data.displayName,
     location: data.location ?? null,
     createdAt: data.createdAt?.toMillis?.() ?? Date.now(),
